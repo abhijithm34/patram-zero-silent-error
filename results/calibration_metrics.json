@@ -1,0 +1,57 @@
+{
+  "source": "saved_results_csv",
+  "main": {
+    "n_docs": 100,
+    "n_accepted": 60,
+    "false_abstentions": 9,
+    "silent_errors": 0,
+    "silent_error_wilson_95_ci": [
+      0.0,
+      0.0602
+    ],
+    "selective_acc_wilson_95_ci": [
+      0.9398,
+      1.0
+    ],
+    "selective_risk_upper_bound_95": 0.0487,
+    "ece": 0.1031,
+    "brier_score": 0.0724,
+    "aurc": 0.0,
+    "crc_in_sample_diagnostic": {
+      "lambda_hat": 0.0,
+      "alpha": 0.05,
+      "n_cal": 100,
+      "feasible": true,
+      "empirical_silent_error_risk": 0.0,
+      "crc_upper_bound": 0.009901,
+      "cal_coverage": 0.65
+    }
+  },
+  "indian_gst_bonus": {
+    "n_docs": 10,
+    "n_accepted": 5,
+    "silent_errors_tol_0_2pct": 0,
+    "silent_errors_strict_0_01": 0,
+    "base_silent_errors_tol_0_2pct": 1,
+    "base_silent_errors_strict_0_01": 2,
+    "silent_error_wilson_95_ci": [
+      0.0,
+      0.4345
+    ],
+    "selective_risk_upper_bound_95": 0.4507
+  },
+  "combined": {
+    "n_docs": 110,
+    "n_accepted": 65,
+    "silent_errors": 0,
+    "silent_error_wilson_95_ci": [
+      0.0,
+      0.0558
+    ],
+    "selective_acc_wilson_95_ci": [
+      0.9442,
+      1.0
+    ],
+    "selective_risk_upper_bound_95": 0.045
+  }
+}

@@ -6,7 +6,14 @@ venv/
 .env
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
 .ipynb_checkpoints/
 .DS_Store
 Thumbs.db
 hf_cache/
+results_v3/
+audit_probes*.py
+probes_out.txt

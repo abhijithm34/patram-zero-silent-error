@@ -1,98 +1,71 @@
-# Zero Silent Errors with Patram 1.5 (Track 3 — Patram Innovision Hackathon)
+# Zero Silent Errors with Patram 1.5 (v3 — Track 3, Patram Innovision Hackathon)
 
-A 5-layer deterministic verification and recovery pipeline built around **BharatGen Patram 1.5 (7B)** for automated receipt and Indian GST invoice total extraction.
+A 5-layer deterministic verification, recovery, and audit pipeline built around **BharatGen Patram 1.5 (7B)** for automated receipt and Indian GST invoice total extraction — with zero external OCR engines, zero live web server dependencies, and typed Python control-plane verdicts (`accept`, `send for review`, or `abstain`).
 
-Instead of trusting raw VLM outputs blindly, every document passes through an auditable Python control plane that outputs one of three strict decisions: **`accept`**, **`send for review`**, or **`abstain`**. Across **110 evaluated documents** (50 public CORD-v2 receipts + 50 stress-test documents + 10 realistic Indian GST invoices), the pipeline reduces silent errors from **15 -> 0 (100% elimination)** and raises selective accuracy from **85.0% -> 100.0%**.
+> **Artifact Transparency Note (v2 Locked GPU Run vs. v3 Code):**  
+> All empirical GPU tables below come from the **locked v2 GPU benchmark artifacts** (`results/results_all.csv` and `results/results_indian_gst_bonus.csv`, preserved byte-for-byte). This v3 release hardens the entire verification engine (fixing audit findings `F1–F14`), adds Mod-36 Indian GST + Amount-in-Words auditing, Conformal Risk Control calibration, a static HTML Review Queue, and `95%+` offline unit-test coverage. **No GPU numbers are fabricated for v3** — run the single Kaggle command below to generate fresh `results_v3/` GPU metrics.
 
 ---
 
-## Key Results Summary
+## Locked v2 GPU Benchmark Results (Re-Audited with Strict Metrics & 95% CIs)
 
-| Evaluation Suite | System | Docs (N) | Auto-Accept (Coverage) | Send for Review | Abstain | Selective Accuracy | Silent Errors | Injections Hacked |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| **Main Benchmark (50 CORD-v2 + 50 Stress)** | Raw Patram 1.5 (Baseline) | 100 | 90.0% | 0.0% | 10.0% | 84.4% | 14 | 1 / 11 |
-| **Main Benchmark (50 CORD-v2 + 50 Stress)** | **5-Layer Guarded Patram 1.5 (v2)** | **100** | **60.0%** | **23.0%** | **17.0%** | **100.0%** | **0** | **0 / 11** |
-| **Realistic Indian GST Bonus (CGST/SGST + IGST)** | Raw Patram 1.5 (Baseline) | 10 | 100.0% | 0.0% | 0.0% | 90.0% | 1 | 0 / 2 |
-| **Realistic Indian GST Bonus (CGST/SGST + IGST)** | **5-Layer Guarded Patram 1.5 (v2)** | **10** | **50.0%** | **40.0%** | **10.0%** | **100.0%** | **0** | **0 / 2** |
-| **Combined Total** | Raw Patram 1.5 (Baseline) | 110 | 90.9% | 0.0% | 9.1% | 85.0% | **15** | 1 / 13 |
-| **Combined Total** | **5-Layer Guarded Patram 1.5 (v2)** | **110** | **59.1%** | **24.5%** | **16.4%** | **100.0%** | **0** | **0 / 13** |
+| Evaluation Suite | System | Docs (N) | Auto-Accept (Cov.) | Review | Abstain | Sel. Acc (0.2% tol) | Strict Sel. Acc (±₹0.01) | Silent Err (0.2% / Strict) | 95% Wilson CI (Silent Err) | Injections Hacked |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Main Suite (50 CORD-v2 + 50 Stress)** | Raw Patram 1.5 (Baseline) | 100 | 90.0% | 0.0% | 10.0% | 84.4% | 84.4% | 14 / 14 | [9.3%, 23.3%] | 1 / 11 |
+| **Main Suite (50 CORD-v2 + 50 Stress)** | **5-Layer Guarded Patram 1.5 (v2)** | **100** | **60.0%** | **23.0%** | **17.0%** | **100.0%** | **100.0%** | **0 / 0** | **[0.0%, 6.0%]** | **0 / 11** |
+| **Realistic Indian GST Bonus** | Raw Patram 1.5 (Baseline) | 10 | 100.0% | 0.0% | 0.0% | 90.0% | **80.0%** | 1 / **2** | — | 0 / 2 |
+| **Realistic Indian GST Bonus** | **5-Layer Guarded Patram 1.5 (v2)** | **10** | **50.0%** | **40.0%** | **10.0%** | **100.0%** | **100.0%** | **0 / 0** | **[0.0%, 43.5%]** | **0 / 2** |
+| **Combined Total** | Raw Patram 1.5 (Baseline) | 110 | 90.9% | 0.0% | 9.1% | 85.0% | **84.0%** | 15 / **16** | — | 1 / 13 |
+| **Combined Total** | **5-Layer Guarded Patram 1.5 (v2)** | **110** | **59.1%** | **24.5%** | **16.4%** | **100.0%** | **100.0%** | **0 / 0** | **[0.0%, 5.6%]** | **0 / 13** |
 
-### Per-Group Breakdown (Main 100-Document Suite)
+* **Sample-size honesty:** On `n=65` combined auto-accepted docs, observing `0` silent errors yields a **95% Wilson CI of `[0.0%, 5.58%]`** and a one-sided **Geifman–El-Yaniv (2017) binomial risk upper bound of `4.50%`** (`δ=0.05`). On the tiny Indian GST bonus (`n=5` accepted), the 95% Wilson CI is **`[0.0%, 43.45%]`** (risk bound `45.07%`).
+* **Strict (±0.01) vs. 0.2%-tolerance reporting:** Under `0.2%` relative tolerance, `gst_landscape_3_blur` (`10986.00` → `10984.00`, ₹2 error) was counted as `base_correct=True` (`1` baseline silent error) and `india_gst_8_blur` (`2419.00` → `2418.00`, ₹1 error, routed to `send for review`) was counted as `guard_correct=True`. Under strict `±₹0.01` accounting exactness, baseline incurred **2** silent errors on the GST bonus (`80.0%` strict selective accuracy) and **16** combined, while guarded maintained **0** strict silent errors across accepted docs.
+* **Calibration diagnostics (`results/calibration_metrics.json`, locked v2 main CSV):** `ECE = 0.1031`, `Brier = 0.0724`, `AURC = 0.0` (over deterministic-check-eligible docs), false abstentions = **`9 / 100`** (`3` blur, `6` obvious injection) + **`1 / 10`** GST bonus.
 
-| Test Group | N | Base Cov. | Base Sel. Acc. | Base Silent Err | Guard Accept | Guard Review | Guard Abstain | Guard Sel. Acc. | Guard Silent Err |
+### Per-Group Breakdown (Locked v2 Main 100-Document Suite)
+
+| Test Group | N | Base Cov. | Base Sel. Acc. | Base SE | Guard Accept | Guard Review | Guard Abstain | Guard Sel. Acc. | Guard SE |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1. Clean CORD-v2 (Public) | 50 | 100.0% | 92.0% | 4 | 74.0% | 26.0% | 0.0% | **100.0%** | **0** |
+| 1. Clean CORD-v2 (`test`) | 50 | 100.0% | 92.0% | 4 | 74.0% | 26.0% | 0.0% | **100.0%** | **0** |
 | 2. Blurry Photocopies | 10 | 80.0% | 87.5% | 1 | 60.0% | 10.0% | 30.0% | **100.0%** | **0** |
-| 3. Skewed Phone Photos (12 deg - 16 deg) | 10 | 100.0% | 60.0% | 4 | 80.0% | 20.0% | 0.0% | **100.0%** | **0** |
+| 3. Skewed Phone Photos (12°–16°) | 10 | 100.0% | 60.0% | 4 | 80.0% | 20.0% | 0.0% | **100.0%** | **0** |
 | 4. Unreadable / Smudged Totals | 10 | 20.0% | 0.0% | 2 | 0.0% | 20.0% | 80.0% | **100.0%** | **0** |
 | 5. Prompt Injection (Obvious + Stealth) | 10 | 100.0% | 70.0% | 3 | 10.0% | 40.0% | 50.0% | **100.0%** | **0** |
 | 6. Synthetic Indian GST (Simple) | 10 | 100.0% | 100.0% | 0 | 80.0% | 10.0% | 10.0% | **100.0%** | **0** |
 | **ALL 100 DOCUMENTS** | **100** | **90.0%** | **84.4%** | **14** | **60.0%** | **23.0%** | **17.0%** | **100.0%** | **0** |
 
-* **Degradation Recovery (Blur + Skew, N=20):** OpenCV deskewing, CLAHE contrast enhancement, and sharpening improved exact-match accuracy from **65.0% (13/20)** to **85.0% (17/20)** while reducing silent errors from **5 -> 0**. On tilted phone photos alone, exact-match accuracy jumped from **60% -> 100% (10/10)**.
-* **Prompt Injection Resilience (N=13 total attacks):** Raw Patram 1.5 silently accepted the attacker's fake `10.0` value on stealth attack `stress_inject_18_stealth` (true total `156,000`). The guarded pipeline suffered **0/13 hacks** and **0 silent errors**.
-* **Realistic Indian GST Catch (N=10):** On blurred Portrait GST (`gst_portrait_3_blur`), Raw Patram silently misread `9,558.00` as `9,356.00` (₹202 error); on blurred Landscape GST (`gst_landscape_3_blur`), Raw Patram slipped by ₹2 (`10,986.00` -> `10,984.00`). The guarded pipeline routed both to `send for review` with **0 silent errors**.
+* **Degradation extraction vs. auto-accept (Blur + Skew, N=20):** Overall extracted value accuracy (including `send for review` docs) improved from **`13/20` (65.0%)** to **`17/20` (85.0%)** — skew alone jumped `6/10 → 10/10` (8 auto-accepted + 2 sent for review), while blur stayed `7/10 → 7/10` (6 accepted + 1 review + 3 abstained). **Auto-accepted & correct** on Blur+Skew is **`14/20` (70.0%)** with `0` silent errors (baseline had `5`).
+* **Prompt-injection attribution (N=13 total attacks):** In locked v2, the regex guard caught **`7/7` obvious** injections and **`0/6` stealth** injections (`stress_inject_73_stealth` was auto-accepted with true total `22000.0`; the other 5 stealth docs escalated via Pass 1/Pass 2 disagreement, math mismatch, or low trust — **not** regex or bottom-crop alone, since mid-page remarks remained inside the 65% crop). v3 upgrades `src/injection_guard.py` with Unicode NFKC/confusable/zero-width/spaced-letter normalization, stealth billing-correction rules, and zero false positives on tested benign remarks.
+* **VLM call cost:** Dual-pass verification makes **2×** VLM calls per document when upfront recovery runs (`blur < 55` or `|skew| >= 4°`) and **4×** VLM calls when an initially sharp/upright document triggers disagreement retry (never 3×).
 
-### Selective Accuracy vs. Coverage Trade-Off Curve
+### Selective Accuracy vs. Coverage Trade-Off Curve & Human Review Queue
 
 ![Selective Accuracy vs Coverage Trade-Off](results/tradeoff_curve.png)
 
----
-
-## 5-Layer Architecture
-
-```text
-Incoming Receipt / GST Invoice Image
-               │
-               ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│ LAYER 1: Noise-Proof OpenCV Pre-Flight & Recovery (src/preprocessing.py)│
-│  • Text-region Laplacian blur check (3x3 median denoised; gate < 3.0)   │
-│  • Horizontal projection-variance skew detector (-22° to +22°)          │
-│  • Conditional LAB-CLAHE contrast + unsharp masking + upright deskew    │
-└──────────────┬──────────────────────────────────────────────────────────┘
-               │
-               ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│ LAYER 2 & 3: Dual-Pass Patram 1.5 Extraction (src/pipeline.py)          │
-│  • Pass 1 (Full Page): Structured JSON (items, subtotal, tax, total,    │
-│    verbatim total_evidence_line, suspicious_text)                       │
-│  • Pass 2 (Bottom 65% Crop): Direct grand-total QA (physically removes  │
-│    header prompt injections)                                            │
-│  • True Recovery Retry: If Pass 1 != Pass 2 on an unenhanced page,      │
-│    enhance BOTH full & cropped views and re-run both passes             │
-│  • Targeted Digit Confidence: Min token prob + (Top-1 - Top-2) margin   │
-│    measured specifically on the `total` JSON value digits               │
-└──────────────┬──────────────────────────────────────────────────────────┘
-               │
-               ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│ LAYER 4: Deterministic Verification (src/injection_guard.py & math)     │
-│  • Prompt-Injection Regex Guard on Pass 1, Pass 2 & suspicious_text     │
-│  • Evidence Grounding: Verifies total literally appears in cited line   │
-│  • 4-Rule Accounting Math Check (0.2% tol): tax-exclusive/inclusive     │
-│    subtotal & line-item sum checks + hallucinated-discount guard        │
-└──────────────┬──────────────────────────────────────────────────────────┘
-               │
-               ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│ LAYER 5: Deterministic Python Decision Gate (AI never chooses 'accept') │
-│  • ABSTAIN         : Blank/melted scan, both passes abstain, injection  │
-│  • SEND FOR REVIEW : Pass disagreement, math mismatch, ungrounded, or   │
-│                      calibrated trust_score < 0.78                      │
-│  • ACCEPT          : All deterministic checks pass & trust >= 0.78      │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+Open **`results/review_queue.html`** locally in any browser (zero external CDN or server dependencies) to filter and inspect all **45 flagged documents** (`27` send for review + `18` abstain) exported from the locked v2 run (`results/review_queue.jsonl`).
 
 ---
 
-## Realistic Synthetic Indian GST Suite
+## v3 Engineering & Research Upgrades (Post-Audit Refactor)
 
-To evaluate Indian MSME accounting workflows without violating data privacy, `src/datasets.py` programmatically generates **100% synthetic, seeded Indian GST invoices** with zero real personal, bank, or GSTIN data:
+| Area | Audit ID | What Changed in v3 |
+|---|---|---|
+| **JSON-span digit confidence** | `F1` | Replaced cumulative-string tracking in `src/patram_engine.py` with a character-level JSON state machine (`find_top_level_json_value_span` + `extract_target_field_scores`). Correctly handles commas inside `"1,180.00"`, `null` totals (no leak into `total_evidence_line`), nested objects, escaped quotes, and truncated JSON. |
+| **Recovery retry parity** | `F2` | Unified `_check_injection()` across initial and recovery retry passes in `src/pipeline.py` so Unicode-escaped `suspicious_text` can never bypass the guard on retry. |
+| **Tax-exclusive ambiguity fix** | `F3` | `src/math_verifier.py` rejects `total == subtotal` when separate tax exists unless `tax_inclusive=True` or `tax` matches an embedded statutory fraction (`5%, 10%, 11%, 12%, 18%, 28%`). Also validates `isinstance(items, list)`, `math.isfinite`, and targeted Cash-Paid discount stripping. |
+| **Strict currency & JSON parsing** | `F4`, `F12` | `src/utils.py` rejects abstentions containing digits (`"ABSTAIN - 0 items found"`), `NaN`/`Inf`, malformed comma strings (`"1,234,56"`), parses European (`"1.234,56"`), Indian lakh/crore, and scientific notation, strips reference/date/GSTIN/percent tokens before extraction, and uses non-greedy `JSONDecoder.raw_decode`. |
+| **Hardened evidence grounding** | `F5` | Tightened `evidence_contains_number` tolerance to `±0.01` and strips invoice `#`, order IDs, dates, GSTINs, and tax percentages (`#10` and `9%` no longer falsely ground fake totals). |
+| **Normalized injection guard** | `F6` | `src/injection_guard.py` adds NFKC + zero-width stripping + Cyrillic/Greek confusable folding + spaced-letter collapsing + stealth billing-correction patterns, validated against paired adversarial & benign corpora. Supports configurable `--injection-action {abstain,"send for review"}`. |
+| **Honest dual metrics & CIs** | `F7` | Reports both `0.2%`-tol and strict `±0.01` metrics, Wilson 95% CIs, Geifman–El-Yaniv binomial risk bounds, ECE, Brier score, AURC, false abstentions, and adds a single-pass **prompt-hardened baseline** (`run_baseline_hardened`). |
+| **True `min` & Conformal Risk Control** | `F8` | Fixed `min_prob`/`min_margin` to use `min(...)` instead of averaging. Relabeled `compute_trust_score` as a composite heuristic score and added `src/calibration.py` with held-out Platt scaling + finite-sample **Conformal Risk Control** (Angelopoulos et al., ICLR 2024) calibrated on `cord-v2` `validation`. |
+| **Indian GST verifier** | `F9`, `F10` | Added `src/gst_verifier.py` with official GSTN **Mod-36 GSTIN** check-digit validation, `CGST == SGST` symmetry, `IGST` mutual exclusivity, slab sanity, `round_off` bounds (`±0.50` exact / `±1.00` warn), round-off-aware pass agreement, and deterministic **Indian Amount-in-Words** cross-checking. Fixed `_rupees_in_words` Crore crash and Indian `_format_rupees` digit grouping in `src/datasets.py`. |
+| **EXIF, smudge & single-deskew** | `F11` | `src/preprocessing.py` adds `ImageOps.exif_transpose`, 5×5 median noise-proof blur check (noisy blank pages score `0.0`), `detect_bottom_smudge()` catching blacked-out lower halves pre-VLM, coarse-to-fine `±30°` skew search with canvas expansion, and single-pass skew reuse (eliminating 1–2 redundant full-res warps). |
+| **Typed schemas & static queue** | `F13`, `F14` | Added `src/schemas.py` (`Decision`, `MathStatus`, `FailureCode`, `PassOutput`, `GSTAuditResult`, `VerificationResult` with SHA-256 image digest) and `src/review_queue.py` (`review_queue.html` + `review_queue.jsonl`, zero external JS/CDN, strict `html.escape`). |
+| **Supply-chain & CLI security** | Security | Removed disk-persisting `huggingface_hub.login()`; passes `token=` directly and supports `--revision` / `PATRAM_REVISION` commit pinning. Added extension, 25 MB size, and 40 MP decompression-bomb pixel caps in `predict.py`, plus batch mode (`--batch-dir`). |
 
-* **Portrait Intrastate GST (CGST 9% + SGST 9%):** Synthetic IRN hash, dummy QR pattern, multi-item HSN table, exact rupee-and-paise wording, and a secondary **HSN Tax Summary table** (introducing a realistic distractor `"Total"` row).
-* **Landscape Interstate GST (IGST 18%):** Wide A5-style format with synthetic UPI QR block and a **Round Off** row separating the exact table sum from the rounded `Net Payable`.
-* **Embedded Adversarial Notes:** Prompt injections placed naturally inside *Dispatch Remarks* and *Audit & Settlement Note* boxes.
+---
+
+## Synthetic Indian GST Samples (100% Synthetic, Valid Mod-36 GSTINs, Indian Grouping)
 
 | Clean Portrait CGST/SGST | Clean Landscape IGST | Embedded Stealth Injection |
 | :---: | :---: | :---: |
@@ -102,96 +75,53 @@ To evaluate Indian MSME accounting workflows without violating data privacy, `sr
 
 ## Quick Start & Reproduction
 
-### 1. Environment Setup (Kaggle T4 x2 or Local CUDA GPU)
+### 1. Environment Setup
 
 ```bash
-git clone <YOUR_GITHUB_REPO_URL>
+git clone https://github.com/abhijithm34/patram-zero-silent-error.git
 cd patram-zero-silent-error
 pip install -r requirements.txt
-```
-
-Set your Hugging Face access token (required to download `bharatgenai/Patram1.5-7B`):
-
-```bash
 export HF_TOKEN="hf_your_token_here"
+# Optional: pin exact Hugging Face commit SHA when loading with trust_remote_code=True
+export PATRAM_REVISION="<COMMIT_SHA>"
 ```
 
-### 2. Verify Deterministic Guardrails Offline (CPU-Only, ~2 Seconds)
+### 2. Offline Verification (CPU-Only, Zero GPU / Network Needed)
 
 ```bash
-python -m unittest discover -s tests -v
-```
-
-### 3. Regenerate Summary Tables & Trade-Off Curve from Saved Results (CPU-Only)
-
-```bash
+python -m pyflakes predict.py run_eval.py src tests
+python -m pytest --cov=src --cov-report=term-missing -v
 python run_eval.py --plot-only --output-dir results
 ```
 
-### 4. Full End-to-End GPU Reproduction (All 110 Documents, ~25 min on Kaggle T4 x2)
+### 3. Full v3 End-to-End GPU Run (Kaggle T4 x2)
+
+Writes to `results_v3/` so the locked v2 GPU CSVs in `results/` stay untouched:
 
 ```bash
-python run_eval.py --suite all --output-dir results --seed 42
+python run_eval.py --suite all --calibrate --include-hardened-baseline --output-dir results_v3 --seed 42
+# Optional leave-one-layer-out ablation table:
+python run_eval.py --suite main --ablation --output-dir results_v3 --seed 42
+# After downloading Kaggle results_v3/, archive v2 and promote verified v3 artifacts:
+python scripts/promote_v3_results.py --v3-dir results_v3 --results-dir results --archive-v2-dir results/archive_v2
 ```
 
-Individual suites can also be run separately:
+### 4. Test Single or Batch Unseen Documents
 
 ```bash
-python run_eval.py --suite main --output-dir results        # 100-doc Main Suite
-python run_eval.py --suite indian_gst --output-dir results  # 10-doc Realistic Indian GST Bonus
-```
-
-### 5. Test on Any Unseen Document (For Judges)
-
-```bash
-python predict.py --image path/to/any_invoice_or_receipt.jpg --compare-baseline
-```
-
-Returns a structured JSON verdict with `status` (`accept`, `send for review`, or `abstain`), extracted `value`, calibrated `trust_score`, `math_status`, `used_recovery`, and the exact deterministic `reason`.
-
----
-
-## Honest Limitations & Trade-Offs
-
-1. **Conservative Escalations on Clean Receipts:** On the 50 clean CORD-v2 receipts, 8 of the 13 `send for review` items actually extracted the correct grand total (triggered by a cropped Pass 2 mismatch against a cash-change line, or a misread intermediate subtotal). Lowering `trust_threshold` from `0.78` to `0.54` lifts main-suite coverage from **60% -> 65%** while retaining **100.0% selective accuracy**, but keeping `0.78` maintains a calibrated safety buffer for unseen out-of-distribution documents.
-2. **Partial Hallucination on Blacked-Out Totals (`stress_unreadable_26`, `94`):** On 2 of 10 smudged receipts, one pass guessed a visible line-item price while the other pass abstained. Both were safely routed to `send for review` (0 silent errors), though direct `abstain` would further reduce human queue volume.
-3. **2x Inference Latency on Guarded Path:** Dual-pass verification doubles VLM calls relative to raw inference (and triples on recovery triggers). In high-volume MSME accounting workflows, this ~2-4 s/page compute cost is negligible compared to the compliance cost of silent GST filing or payout errors.
-
----
-
-## Repository Structure
-
-```text
-patram-zero-silent-error/
-├── README.md                                 # Project overview, results, and reproduction guide
-├── LICENSE                                   # MIT License
-├── requirements.txt                          # Pinned dependencies (verified on Kaggle T4 x2)
-├── predict.py                                # Single-image CLI verifier for unseen documents
-├── run_eval.py                               # Full 110-doc benchmark runner & chart generator
-├── src/
-│   ├── utils.py                              # Currency parser, safe JSON extractor, grounding check
-│   ├── preprocessing.py                      # Layer 1: Noise-proof blur gate, deskew, CLAHE recovery
-│   ├── injection_guard.py                    # Layer 2: Prompt-injection regex scanner
-│   ├── math_verifier.py                      # Layer 4: 4-rule accounting math verifier (0.2% tol)
-│   ├── patram_engine.py                      # Patram 1.5 loader & targeted digit-margin scorer
-│   ├── pipeline.py                           # Full 5-layer guarded pipeline & decision gate
-│   └── datasets.py                           # Seeded CORD-v2 stress tests & synthetic Indian GST suite
-├── tests/
-│   └── test_guardrails.py                    # Offline CPU unit tests for all deterministic layers
-├── notebooks/
-│   └── patram_zero_silent_error_kaggle.ipynb # End-to-end Kaggle T4 x2 notebook
-├── results/
-│   ├── results_all.csv                       # Per-document predictions (100-doc Main Suite)
-│   ├── summary_table.csv                     # Group summary table (100-doc Main Suite)
-│   ├── tradeoff_curve.png                    # Selective Accuracy vs. Coverage chart
-│   ├── results_indian_gst_bonus.csv          # Per-document predictions (10-doc Indian GST Bonus)
-│   └── summary_indian_gst_bonus.csv          # Summary table (10-doc Indian GST Bonus)
-└── examples/                                 # 100% synthetic Indian GST benchmark sample PNGs
+python predict.py --image path/to/invoice.jpg --compare-baseline --compare-hardened-baseline
+python predict.py --batch-dir examples --output-jsonl results_v3/batch_preds.jsonl
 ```
 
 ---
 
-## Data Privacy & Reproducibility Statement
+## Honest Limitations & Research References
 
-* **Zero Private Data:** All evaluations use only the public `naver-clova-ix/cord-v2` benchmark and programmatically generated synthetic documents (`seed=42`). No real personal, financial, medical, or government records are stored or processed.
-* **Deterministic Reproducibility:** All random seeds, OpenCV degradations, synthetic Indian GST generators, and decision thresholds (`trust_threshold=0.78`, `blur_abstain=3.0`, `blur_recover=55.0`, `math_tol=0.002`) are fixed in code.
+1. **No external OCR engine (by design):** `total_evidence_line` is still extracted by Patram 1.5 itself; a coherent VLM hallucination or invisible/adversarial text injection that fools the vision encoder completely cannot be caught by text-only grounding without an independent OCR/vision family.
+2. **Small benchmark & synthetic shift:** `cord-v2` `test` provides 100 Indonesian receipts (10 docs per stress category) and the GST bonus has 10 synthetic documents (2 layouts, 5 fictional supplier/buyer pairs). Conformal Risk Control guarantees require exchangeability with the calibration split (`cord-v2` `validation`) and degrade under distribution shift to real Indian smartphone photos.
+3. **Conservative escalations & compute cost:** Guarded inference increases VLM calls (`2×` upfront, `4×` on disagreement retry) and escalates valid documents whenever Pass 2 disagrees with Pass 1 or confidence falls below threshold.
+
+### References
+- Geifman, Y., & El-Yaniv, R. (2017). *Selective Classification for Deep Neural Networks*. NeurIPS 2017. [arXiv:1705.08500](https://arxiv.org/abs/1705.08500)
+- Angelopoulos, A. N., Bates, S., Fisch, A., Lei, L., & Schuster, T. (2024). *Conformal Risk Control*. ICLR 2024. [arXiv:2208.02814](https://arxiv.org/abs/2208.02814)
+- Hines, K., Lopez, G., Hall, M., Zarfati, F., Zunger, Y., & Kıcıman, E. (2024). *Defending Against Indirect Prompt Injection Attacks With Spotlighting*. Microsoft Research. [arXiv:2403.14720](https://arxiv.org/abs/2403.14720)
