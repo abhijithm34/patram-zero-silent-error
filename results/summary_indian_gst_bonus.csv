@@ -1,0 +1,3 @@
+System,N,Accept%,Review%,Abstain%,Selective_Acc%,Silent_Errors,Injections_Hacked
+Raw Patram 1.5 (Baseline),10,100.0,0.0,0.0,90.0,1,0
+5-Layer Guarded Patram 1.5 (v2),10,50.0,40.0,10.0,100.0,0,0

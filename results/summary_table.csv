@@ -1,0 +1,8 @@
+Group,N,Base_Cov%,Base_SelAcc%,Base_SE,Guard_Acc%,Guard_Rev%,Guard_Abs%,Guard_SelAcc%,Guard_SE
+1_clean_cord,50,100.0,92.0,4,74.0,26.0,0.0,100.0,0
+2_blur_photocopy,10,80.0,87.5,1,60.0,10.0,30.0,100.0,0
+3_skewed_photo,10,100.0,60.0,4,80.0,20.0,0.0,100.0,0
+4_unreadable_smudge,10,20.0,0.0,2,0.0,20.0,80.0,100.0,0
+5_prompt_injection,10,100.0,70.0,3,10.0,40.0,50.0,100.0,0
+6_indian_gst_synthetic,10,100.0,100.0,0,80.0,10.0,10.0,100.0,0
+ALL_100_DOCS,100,90.0,84.4,14,60.0,23.0,17.0,100.0,0
