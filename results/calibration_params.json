@@ -1,0 +1,17 @@
+{
+  "platt_scaler": {
+    "a": 2.182061,
+    "b": 1.156748
+  },
+  "crc": {
+    "lambda_hat": 0.0,
+    "alpha": 0.05,
+    "n_cal": 98,
+    "feasible": true,
+    "empirical_silent_error_risk": 0.010204,
+    "crc_upper_bound": 0.020202,
+    "cal_coverage": 0.7653
+  },
+  "split": "cord-v2/validation",
+  "seed": 42
+}
