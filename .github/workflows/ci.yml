@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install offline CPU test dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt pytest pytest-cov pyflakes
+      - name: Static checks (pyflakes)
+        run: python -m pyflakes predict.py run_eval.py src tests scripts
+      - name: Run offline unit tests with coverage gate
+        run: python -m pytest --cov=src --cov-report=term-missing --cov-fail-under=85 -v
+      - name: Verify --plot-only on locked v2 GPU CSVs
+        run: python run_eval.py --plot-only --output-dir results
+

@@ -1,0 +1,27 @@
+[project]
+name = "patram-zero-silent-error"
+version = "3.0.0"
+description = "5-layer deterministic verification pipeline for BharatGen Patram 1.5 receipt and Indian GST invoice extraction."
+requires-python = ">=3.10"
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.coverage.run]
+source = ["src"]
+omit = ["src/__init__.py"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 85
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
