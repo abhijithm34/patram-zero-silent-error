@@ -140,11 +140,14 @@ class TestPromoteV3(unittest.TestCase):
             self.assertEqual(facts["indian_gst_bonus"]["raw_baseline"]["silent_errors_strict_0_01"], 1)
             self.assertEqual(facts["prompt_injection"]["raw_baseline"]["hacked"], 1)
             self.assertEqual(facts["prompt_injection"]["guarded_v3"]["hacked"], 0)
+            self.assertEqual(facts["prompt_injection_by_suite"]["main"]["raw_baseline"]["total"], 1)
+            self.assertEqual(facts["prompt_injection_by_suite"]["indian_gst_bonus"]["raw_baseline"]["total"], 0)
             self.assertEqual(facts["calibration_params"]["crc"]["lambda_hat"], 0.65)
 
             md = open(os.path.join(res_dir, "v3_readme_tables.md"), encoding="utf-8").read()
             self.assertIn("Hardened Baseline", md)
             self.assertIn("lambda_hat=0.65", md)
+            self.assertIn("| Indian GST Bonus | Raw Baseline | 1 | 100.0% | 0.0% | 0.0% | 100.0% | 0.0% | 0 / 1 | [0.0%, 79.3%] | 0 / 0 |", md)
 
 
 if __name__ == "__main__":

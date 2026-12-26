@@ -191,11 +191,21 @@ def build_report_facts(
         "guard_silent_errors": int(deg["guard_silent_err"].sum()),
     }
 
+    inj_main: Dict[str, Any] = {
+        "raw_baseline": _injection_stats(df_main, "base"),
+        "guarded_v3": _injection_stats(df_main, "guard"),
+    }
+    inj_gst: Dict[str, Any] = {
+        "raw_baseline": _injection_stats(df_gst, "base"),
+        "guarded_v3": _injection_stats(df_gst, "guard"),
+    }
     inj: Dict[str, Any] = {
         "raw_baseline": _injection_stats(df_comb, "base"),
         "guarded_v3": _injection_stats(df_comb, "guard"),
     }
     if has_hardened:
+        inj_main["hardened_baseline"] = _injection_stats(df_main, "hardened_base")
+        inj_gst["hardened_baseline"] = _injection_stats(df_gst, "hardened_base")
         inj["hardened_baseline"] = _injection_stats(df_comb, "hardened_base")
 
     return {
@@ -205,6 +215,11 @@ def build_report_facts(
         "combined": systems_comb,
         "blur_and_skew": blur_skew,
         "prompt_injection": inj,
+        "prompt_injection_by_suite": {
+            "main": inj_main,
+            "indian_gst_bonus": inj_gst,
+            "combined": inj,
+        },
         "calibration": cal,
         "calibration_params": cal_params,
     }
@@ -222,35 +237,41 @@ def render_readme_tables(facts: Dict[str, Any]) -> str:
             f"{inj['hacked']} / {inj['total']} |"
         )
 
+    inj_by_suite = facts.get("prompt_injection_by_suite") or {
+        "main": facts["prompt_injection"],
+        "indian_gst_bonus": facts["prompt_injection"],
+        "combined": facts["prompt_injection"],
+    }
+
     lines = [
         "## Verified v3 GPU Benchmark Summary (Auto-Generated)",
         "",
         "| Suite | System | N | Accept | Review | Abstain | Sel. Acc (0.2%) | Strict Acc (±₹0.01) | Silent Err (0.2% / Strict) | 95% Wilson CI | Hacked |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
-        _row("Main (CORD-v2 + Stress)", "Raw Baseline", facts["main"]["raw_baseline"], facts["prompt_injection"]["raw_baseline"]),
+        _row("Main (CORD-v2 + Stress)", "Raw Baseline", facts["main"]["raw_baseline"], inj_by_suite["main"]["raw_baseline"]),
     ]
     if facts["has_hardened_baseline"]:
         lines.append(
-            _row("Main (CORD-v2 + Stress)", "Hardened Baseline", facts["main"]["hardened_baseline"], facts["prompt_injection"]["hardened_baseline"])
+            _row("Main (CORD-v2 + Stress)", "Hardened Baseline", facts["main"]["hardened_baseline"], inj_by_suite["main"]["hardened_baseline"])
         )
     lines.extend([
-        _row("Main (CORD-v2 + Stress)", "**Guarded v3**", facts["main"]["guarded_v3"], facts["prompt_injection"]["guarded_v3"]),
-        _row("Indian GST Bonus", "Raw Baseline", facts["indian_gst_bonus"]["raw_baseline"], facts["prompt_injection"]["raw_baseline"]),
+        _row("Main (CORD-v2 + Stress)", "**Guarded v3**", facts["main"]["guarded_v3"], inj_by_suite["main"]["guarded_v3"]),
+        _row("Indian GST Bonus", "Raw Baseline", facts["indian_gst_bonus"]["raw_baseline"], inj_by_suite["indian_gst_bonus"]["raw_baseline"]),
     ])
     if facts["has_hardened_baseline"]:
         lines.append(
-            _row("Indian GST Bonus", "Hardened Baseline", facts["indian_gst_bonus"]["hardened_baseline"], facts["prompt_injection"]["hardened_baseline"])
+            _row("Indian GST Bonus", "Hardened Baseline", facts["indian_gst_bonus"]["hardened_baseline"], inj_by_suite["indian_gst_bonus"]["hardened_baseline"])
         )
     lines.extend([
-        _row("Indian GST Bonus", "**Guarded v3**", facts["indian_gst_bonus"]["guarded_v3"], facts["prompt_injection"]["guarded_v3"]),
-        _row("Combined", "Raw Baseline", facts["combined"]["raw_baseline"], facts["prompt_injection"]["raw_baseline"]),
+        _row("Indian GST Bonus", "**Guarded v3**", facts["indian_gst_bonus"]["guarded_v3"], inj_by_suite["indian_gst_bonus"]["guarded_v3"]),
+        _row("Combined", "Raw Baseline", facts["combined"]["raw_baseline"], inj_by_suite["combined"]["raw_baseline"]),
     ])
     if facts["has_hardened_baseline"]:
         lines.append(
-            _row("Combined", "Hardened Baseline", facts["combined"]["hardened_baseline"], facts["prompt_injection"]["hardened_baseline"])
+            _row("Combined", "Hardened Baseline", facts["combined"]["hardened_baseline"], inj_by_suite["combined"]["hardened_baseline"])
         )
     lines.append(
-        _row("Combined", "**Guarded v3**", facts["combined"]["guarded_v3"], facts["prompt_injection"]["guarded_v3"])
+        _row("Combined", "**Guarded v3**", facts["combined"]["guarded_v3"], inj_by_suite["combined"]["guarded_v3"])
     )
 
     bs = facts["blur_and_skew"]
